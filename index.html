@@ -44,6 +44,15 @@ header{padding:20px 32px;display:flex;align-items:center;justify-content:space-b
 .theme-toggle:hover{border-color:var(--primary);background:var(--card-hover)}
 .usage-badge{font-size:.75rem;padding:6px 14px;border-radius:20px;background:var(--card);border:1px solid var(--border);color:var(--text-muted)}
 .usage-badge strong{color:var(--accent)}
+.ai-toggle{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--text-muted);cursor:pointer;user-select:none}
+.ai-toggle input{display:none}
+.ai-toggle .toggle-track{width:36px;height:20px;border-radius:10px;background:var(--border);position:relative;transition:var(--transition)}
+.ai-toggle input:checked+.toggle-track{background:var(--primary)}
+.ai-toggle .toggle-track::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:var(--transition)}
+.ai-toggle input:checked+.toggle-track::after{left:18px}
+.ai-badge{display:inline-block;font-size:.65rem;padding:2px 8px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;font-weight:600;margin-left:8px;vertical-align:middle;animation:fadeIn .3s ease}
+.btn-repurpose .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;margin-right:8px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
 
 /* Main */
 .app-container{max-width:1400px;margin:0 auto;padding:32px 24px}
@@ -144,6 +153,11 @@ header{padding:16px 20px}
 </div>
 </div>
 <div class="header-actions">
+<label class="ai-toggle" title="Toggle AI-powered generation">
+<span>⚡ AI</span>
+<input type="checkbox" id="aiToggle" checked>
+<span class="toggle-track"></span>
+</label>
 <div class="usage-badge" id="usageBadge"><strong id="usageCount">3</strong>/3 free today</div>
 <button class="theme-toggle" id="themeToggle" title="Toggle theme">🌙</button>
 </div>
@@ -269,6 +283,14 @@ Repurpose ✨
 </footer>
 
 <script>
+// ============================================================
+// NOTE: API key is embedded client-side for demo/MVP purposes.
+// For production, move this to a server-side proxy to protect the key.
+// ============================================================
+const OPENROUTER_API_KEY = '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';
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const AI_MODEL = 'google/gemini-2.0-flash-001';
+
 // --- Toast ---
 function showToast(msg, type='info') {
 const c = document.getElementById('toasts');
@@ -297,7 +319,7 @@ document.getElementById('wordCount').textContent = words + ' words';
 document.getElementById('charCountInput').textContent = v.length + ' characters';
 }
 
-// --- Usage ---
+// --- Usage (applies to AI calls only; template mode is unlimited) ---
 function getUsage() {
 const d = new Date().toDateString();
 const stored = JSON.parse(localStorage.getItem('ra-usage') || '{}');
@@ -311,6 +333,9 @@ const r = Math.max(0, 3 - u.count);
 document.getElementById('usageCount').textContent = r;
 }
 updateUsageBadge();
+
+// --- AI Mode ---
+function isAIMode() { return document.getElementById('aiToggle').checked; }
 
 // --- Tabs ---
 let activeTab = 'twitter';
@@ -331,38 +356,272 @@ const text = document.getElementById('output-' + platform).textContent;
 navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard!', 'success')).catch(() => showToast('Copy failed', 'error'));
 }
 
-// --- Repurpose ---
-function handleRepurpose() {
+// --- AI Badge helper ---
+function setAIBadge(show) {
+document.querySelectorAll('.ai-badge').forEach(b => b.remove());
+if (show) {
+document.querySelectorAll('.output-header h3').forEach(h => {
+const badge = document.createElement('span');
+badge.className = 'ai-badge';
+badge.textContent = '⚡ AI';
+h.appendChild(badge);
+});
+}
+}
+
+// --- Button state helpers ---
+function setBtnLoading(loading) {
+const btn = document.getElementById('repurposeBtn');
+btn.disabled = loading;
+if (loading) {
+btn.innerHTML = '<span class="spinner"></span>Generating with AI...';
+} else {
+btn.innerHTML = 'Repurpose ✨';
+}
+}
+
+// --- Platform system prompts for AI ---
+const PLATFORM_PROMPTS = {
+twitter: `You are an expert Twitter/X ghostwriter. Convert the user's content into a compelling Twitter thread.
+
+Rules:
+- Start with a powerful hook tweet that stops the scroll
+- Each tweet MUST be under 280 characters (this is critical)
+- Number tweets as "1/" "2/" etc.
+- Use line breaks within tweets for readability
+- Put relevant hashtags ONLY on the last tweet (3-5 max)
+- End with a CTA tweet (follow, repost, bookmark)
+- Aim for 4-8 tweets total
+- Use emojis sparingly but effectively
+- Write in a conversational, punchy tone
+- Each tweet should deliver standalone value
+
+Output ONLY the thread text, no meta-commentary.`,
+
+instagram: `You are an expert Instagram content strategist. Convert the user's content into a high-engagement Instagram caption.
+
+Rules:
+- Open with a scroll-stopping first line (this shows in preview)
+- Use line breaks generously for readability (Instagram shows walls of text poorly)
+- Include relevant emojis throughout but don't overdo it
+- Build to a clear CTA (save, share, comment, link in bio)
+- Add a "." on separate lines to create visual spacing
+- End with exactly 20-25 relevant hashtags (mix of broad and niche)
+- The caption should feel personal and conversational
+- Include a question to drive comments
+
+Output ONLY the caption text with hashtags, no meta-commentary.`,
+
+tiktok: `You are an expert TikTok content strategist and scriptwriter. Convert the user's content into a viral TikTok video script.
+
+Rules:
+- Format with clear sections: [HOOK], [MAIN], [CTA]
+- [HOOK] (first 1-3 seconds): Must stop the scroll — use a question, bold claim, or pattern interrupt
+- [MAIN] (15-45 seconds): Break content into punchy, spoken-word style points. Write as if speaking directly to camera.
+- [CTA] (last 3-5 seconds): Clear call to action (follow, comment, stitch, share)
+- Include suggested on-screen text overlays in (parentheses)
+- Suggest 2-3 trending sounds/audio styles that would fit
+- Add relevant hashtags: mix of niche + broad + #fyp #viral #learnontiktok
+- Write in casual, energetic, Gen-Z friendly tone
+- Include stage directions in [brackets] for visual cues
+
+Output ONLY the script, no meta-commentary.`,
+
+linkedin: `You are an expert LinkedIn content creator known for viral professional posts. Convert the user's content into a high-engagement LinkedIn post.
+
+Rules:
+- Open with a bold, attention-grabbing first line (this shows in preview before "...see more")
+- Use single-sentence paragraphs with line breaks between them (LinkedIn formatting)
+- Tell a story or share an insight — don't just list facts
+- Use the "hook → story → lesson → CTA" framework
+- Include a perspective shift or counterintuitive insight
+- End with a thought-provoking question to drive comments
+- Add a line break then "♻️ Repost to share with your network" or similar
+- Include 3-5 relevant hashtags at the end
+- Professional but human tone — not corporate speak
+- No emojis in first line, sparse elsewhere
+
+Output ONLY the post text, no meta-commentary.`,
+
+email: `You are an expert email newsletter writer. Convert the user's content into an engaging email newsletter.
+
+Rules:
+- Start with "Subject:" line (compelling, under 60 chars, curiosity-driven)
+- Then "Preview:" line (the preview text, under 90 chars)
+- Then "---" separator
+- Greeting: casual and warm (Hey, Hey there, etc.)
+- Opening: hook the reader in 1-2 sentences
+- Body: break into scannable sections with ## headers
+- Use bold for key phrases
+- Keep paragraphs short (2-3 sentences max)
+- Include a personal anecdote or perspective
+- End with clear CTA and sign-off
+- P.S. line with bonus tip or teaser
+
+Output ONLY the email content, no meta-commentary.`,
+
+youtube: `You are an expert YouTube SEO strategist and content creator. Convert the user's content into an optimized YouTube video title and description.
+
+Rules:
+- First line: SEO-optimized title (compelling, under 70 chars, includes keywords)
+- Blank line, then full description:
+  - Opening paragraph (2-3 sentences summarizing value)
+  - ⏱️ TIMESTAMPS section with realistic timestamps
+  - 📌 KEY POINTS section with bullet points
+  - 🔗 RESOURCES section with placeholder links
+  - 👋 CONNECT section with social placeholders
+  - 🏷️ TAGS section with 10-15 comma-separated tags
+- End with 3-4 hashtags
+- Description should be 1500-2000 characters for SEO
+- Front-load important keywords in title and first 2 lines
+
+Output ONLY the title + description, no meta-commentary.`
+};
+
+// --- AI Repurpose (calls OpenRouter) ---
+async function repurposeAI(text, platform) {
+const controller = new AbortController();
+const timeout = setTimeout(() => controller.abort(), 30000);
+
+try {
+const response = await fetch(OPENROUTER_URL, {
+method: 'POST',
+headers: {
+'Authorization': 'Bearer ' + OPENROUTER_API_KEY,
+'Content-Type': 'application/json',
+'HTTP-Referer': window.location.href,
+'X-Title': 'RepurposeAI'
+},
+body: JSON.stringify({
+model: AI_MODEL,
+messages: [
+{ role: 'system', content: PLATFORM_PROMPTS[platform] },
+{ role: 'user', content: text }
+],
+temperature: 0.8,
+max_tokens: 2000
+}),
+signal: controller.signal
+});
+
+clearTimeout(timeout);
+
+if (!response.ok) {
+const err = await response.json().catch(() => ({}));
+throw new Error(err.error?.message || `HTTP ${response.status}`);
+}
+
+const data = await response.json();
+return data.choices?.[0]?.message?.content?.trim() || null;
+} catch (e) {
+clearTimeout(timeout);
+if (e.name === 'AbortError') throw new Error('timeout');
+throw e;
+}
+}
+
+async function repurposeAllAI(text) {
+const platforms = ['twitter', 'instagram', 'tiktok', 'linkedin', 'email', 'youtube'];
+const results = {};
+
+// Run all 6 in parallel for speed
+const promises = platforms.map(async (p) => {
+try {
+results[p] = await repurposeAI(text, p);
+} catch (e) {
+results[p] = null; // will fallback
+}
+});
+
+await Promise.all(promises);
+return results;
+}
+
+// --- Template Repurpose (original logic, kept as fallback) ---
+function repurposeTemplate(text) {
+const sentences = extractSentences(text);
+const keywords = extractKeyPhrases(text);
+const hook = firstSentence(text);
+const short = summarize(text, 300);
+
+return {
+twitter: genTwitter(text, sentences, keywords, hook),
+instagram: genInstagram(text, sentences, keywords, hook, short),
+tiktok: genTikTok(text, sentences, keywords, hook, short),
+linkedin: genLinkedIn(text, sentences, keywords, hook),
+email: genEmail(text, sentences, keywords, hook, short),
+youtube: genYouTube(text, sentences, keywords, hook, short)
+};
+}
+
+// --- Main handler ---
+async function handleRepurpose() {
 const text = input.value.trim();
 if (!text) { showToast('Please paste some content first!', 'warning'); return; }
 if (text.split(/\s+/).length < 5) { showToast('Add a bit more content for best results', 'warning'); return; }
+
+const aiMode = isAIMode();
 const usage = getUsage();
-if (usage.count >= 3) { showToast('Daily free limit reached! Upgrade to Pro for unlimited.', 'error'); return; }
 
-const btn = document.getElementById('repurposeBtn');
-btn.disabled = true;
-btn.innerHTML = '<span class="shimmer"></span>Generating...';
+// Usage limit applies to AI mode only
+if (aiMode && usage.count >= 3) {
+showToast('Daily AI limit reached! Switch off AI mode for unlimited template generation, or upgrade to Pro.', 'error');
+return;
+}
+
 document.getElementById('emptyState').style.display = 'none';
+setBtnLoading(true);
 
-setTimeout(() => {
-const results = generateAll(text);
-document.getElementById('output-twitter').textContent = results.twitter;
-document.getElementById('output-instagram').textContent = results.instagram;
-document.getElementById('output-tiktok').textContent = results.tiktok;
-document.getElementById('output-linkedin').textContent = results.linkedin;
-document.getElementById('output-email').textContent = results.email;
-document.getElementById('output-youtube').textContent = results.youtube;
-showTwitterCounts(results.twitter);
-generated = true;
-switchTab(activeTab);
-btn.disabled = false;
-btn.innerHTML = 'Repurpose ✨';
+let results;
+let usedAI = false;
+
+if (aiMode) {
+try {
+const aiResults = await repurposeAllAI(text);
+// Fall back to template for any platform that failed
+const templateResults = repurposeTemplate(text);
+results = {};
+const platforms = ['twitter', 'instagram', 'tiktok', 'linkedin', 'email', 'youtube'];
+let anyAI = false;
+platforms.forEach(p => {
+if (aiResults[p]) {
+results[p] = aiResults[p];
+anyAI = true;
+} else {
+results[p] = templateResults[p];
+}
+});
+if (!anyAI) {
+showToast('AI unavailable, using smart templates', 'warning');
+} else {
+usedAI = true;
+// Count AI usage
 usage.count++;
 usage.date = new Date().toDateString();
 setUsage(usage);
 updateUsageBadge();
-showToast('Content repurposed for 6 platforms! 🎉', 'success');
-}, 1200);
+}
+} catch (e) {
+showToast('AI unavailable, using smart templates', 'warning');
+results = repurposeTemplate(text);
+}
+} else {
+// Template mode — simulate brief delay for feel
+await new Promise(r => setTimeout(r, 600));
+results = repurposeTemplate(text);
+}
+
+// Populate outputs
+const platforms = ['twitter', 'instagram', 'tiktok', 'linkedin', 'email', 'youtube'];
+platforms.forEach(p => {
+document.getElementById('output-' + p).textContent = results[p];
+});
+showTwitterCounts(results.twitter);
+setAIBadge(usedAI);
+generated = true;
+switchTab(activeTab);
+setBtnLoading(false);
+showToast(usedAI ? 'AI-generated content for 6 platforms! 🎉' : 'Content repurposed for 6 platforms! 🎉', 'success');
 }
 
 function showTwitterCounts(text) {
@@ -374,7 +633,7 @@ return `Tweet ${i+1}: ${len}/280${len > 280 ? ' ⚠️' : ' ✓'}`;
 document.getElementById('twitter-counts').innerHTML = counts.map(c => c.includes('⚠️') ? `<span class="over">${c}</span>` : c).join(' &nbsp;|&nbsp; ');
 }
 
-// --- Smart Transformations ---
+// --- Smart Transformations (Template Fallback) ---
 function extractSentences(text) {
 return text.replace(/\n+/g, ' ').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(s => s.length > 0);
 }
@@ -393,29 +652,10 @@ for (const s of sentences) { if ((result + ' ' + s).length > maxLen) break; resu
 return result || text.substring(0, maxLen);
 }
 
-function generateAll(text) {
-const sentences = extractSentences(text);
-const keywords = extractKeyPhrases(text);
-const hook = firstSentence(text);
-const short = summarize(text, 300);
-
-return {
-twitter: genTwitter(text, sentences, keywords, hook),
-instagram: genInstagram(text, sentences, keywords, hook, short),
-tiktok: genTikTok(text, sentences, keywords, hook, short),
-linkedin: genLinkedIn(text, sentences, keywords, hook),
-email: genEmail(text, sentences, keywords, hook, short),
-youtube: genYouTube(text, sentences, keywords, hook, short)
-};
-}
-
 function genTwitter(text, sentences, keywords, hook) {
 const tweets = [];
-// Hook tweet
 let t1 = '🧵 ' + (hook.length > 250 ? hook.substring(0, 247) + '...' : hook);
 tweets.push(t1);
-
-// Body tweets — group sentences into <270 char chunks
 let current = '';
 for (let i = 1; i < sentences.length; i++) {
 const s = sentences[i];
@@ -427,27 +667,20 @@ current = (current + ' ' + s).trim();
 }
 }
 if (current) tweets.push(current.trim());
-
-// CTA tweet
 const hashtags = keywords.slice(0, 3).map(k => '#' + k).join(' ');
 tweets.push('💡 If this was helpful, repost the first tweet so others can find it!\n\nFollow for more content like this.\n\n' + hashtags);
-
-// Number them
 return tweets.map((t, i) => `${i+1}/${tweets.length} ${t}`).join('\n\n');
 }
 
 function genInstagram(text, sentences, keywords, hook, short) {
 const emojis = ['✨','🔥','💡','🚀','💪','🎯','📌','⭐','🌟','💎','🙌','👇','📣','❤️','🧠'];
 const pick = () => emojis[Math.floor(Math.random()*emojis.length)];
-
 let caption = pick() + ' ' + hook + '\n\n';
-// Build body with emoji bullets
 const body = sentences.slice(1, Math.min(sentences.length - 1, 6));
 body.forEach(s => { caption += pick() + ' ' + s + '\n'; });
 caption += '\n' + pick() + ' ' + (sentences[sentences.length-1] || 'What do you think? Drop a comment below!');
 caption += '\n\n---\n\n';
 caption += '💬 Save this post for later & share with someone who needs it!\n\n';
-// Hashtags
 const tags = keywords.map(k => '#' + k);
 const extraTags = ['#contentcreator','#socialmediatips','#growthmindset','#digitalmarketing','#motivation','#entrepreneur','#creatoreconomy','#viral','#trending','#instagood'];
 const allTags = [...new Set([...tags, ...extraTags])].slice(0, 25);
@@ -460,9 +693,7 @@ let script = '[HOOK] — First 3 seconds (stop the scroll!)\n';
 script += '"Wait — ' + hook.toLowerCase().replace(/^[a-z]/, c => c.toUpperCase()).replace(/\.$/, '') + '... Let me explain."\n\n';
 script += '[MAIN] — Core content (30-45 seconds)\n';
 const mainPts = sentences.slice(1, Math.min(sentences.length, 5));
-mainPts.forEach((s, i) => {
-script += `Point ${i+1}: "${s}"\n`;
-});
+mainPts.forEach((s, i) => { script += `Point ${i+1}: "${s}"\n`; });
 script += '\n[CTA] — Call to action (last 5 seconds)\n';
 script += '"Follow for more tips like this! And comment below — which point hit hardest?"\n\n';
 script += '---\n';
@@ -474,7 +705,6 @@ return script;
 function genLinkedIn(text, sentences, keywords, hook) {
 let post = hook + '\n\n';
 post += '↓\n\n';
-// Storytelling body with line breaks
 const body = sentences.slice(1);
 const mid = Math.floor(body.length / 2);
 body.forEach((s, i) => {
@@ -496,7 +726,6 @@ email += `Preview text: ${summarize(text, 90)}\n\n`;
 email += '---\n\n';
 email += 'Hey there,\n\n';
 email += hook + '\n\n';
-// Body with headers
 const chunks = [];
 let chunk = [];
 sentences.slice(1).forEach(s => { chunk.push(s); if (chunk.length >= 3) { chunks.push(chunk); chunk = []; } });
