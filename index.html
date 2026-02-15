@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RepurposeAI — One post. Every platform.</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+--bg:#0F172A;--card:#1E293B;--card-hover:#263348;--border:#334155;
+--primary:#7C3AED;--primary-glow:rgba(124,58,237,.3);
+--secondary:#3B82F6;--accent:#06B6D4;
+--text:#F8FAFC;--text-muted:#94A3B8;--text-dim:#64748B;
+--success:#10B981;--warning:#F59E0B;--danger:#EF4444;
+--radius:12px;--radius-sm:8px;--radius-xs:6px;
+--shadow:0 4px 24px rgba(0,0,0,.3);
+--transition:all .25s cubic-bezier(.4,0,.2,1);
+}
+[data-theme="light"]{
+--bg:#F1F5F9;--card:#FFFFFF;--card-hover:#F8FAFC;--border:#E2E8F0;
+--text:#0F172A;--text-muted:#475569;--text-dim:#94A3B8;
+--shadow:0 4px 24px rgba(0,0,0,.08);
+}
+html{scroll-behavior:smooth}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;min-height:100vh;transition:var(--transition)}
+a{color:var(--accent);text-decoration:none}
+
+/* Toast */
+.toast-container{position:fixed;top:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:12px 20px;border-radius:var(--radius-sm);color:#fff;font-size:.875rem;font-weight:500;animation:toastIn .3s ease,toastOut .3s ease 2.7s forwards;pointer-events:none;max-width:320px;backdrop-filter:blur(12px)}
+.toast.success{background:rgba(16,185,129,.9)}.toast.info{background:rgba(59,130,246,.9)}.toast.warning{background:rgba(245,158,11,.9)}.toast.error{background:rgba(239,68,68,.9)}
+@keyframes toastIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:translateX(0)}}
+@keyframes toastOut{from{opacity:1}to{opacity:0;transform:translateY(-10px)}}
+
+/* Header */
+header{padding:20px 32px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);backdrop-filter:blur(16px);position:sticky;top:0;z-index:100;background:rgba(15,23,42,.8)}
+[data-theme="light"] header{background:rgba(241,245,249,.85)}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:40px;height:40px;border-radius:var(--radius-sm);background:linear-gradient(135deg,var(--primary),var(--secondary));display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#fff}
+.logo h1{font-size:1.35rem;font-weight:800;background:linear-gradient(135deg,var(--primary),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.logo .tagline{font-size:.75rem;color:var(--text-muted);font-weight:400;letter-spacing:.5px}
+.header-actions{display:flex;align-items:center;gap:12px}
+.theme-toggle{width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--card);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;transition:var(--transition)}
+.theme-toggle:hover{border-color:var(--primary);background:var(--card-hover)}
+.usage-badge{font-size:.75rem;padding:6px 14px;border-radius:20px;background:var(--card);border:1px solid var(--border);color:var(--text-muted)}
+.usage-badge strong{color:var(--accent)}
+
+/* Main */
+.app-container{max-width:1400px;margin:0 auto;padding:32px 24px}
+.app-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:28px;min-height:520px}
+
+/* Input Panel */
+.panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;transition:var(--transition)}
+.panel-title{font-size:.8rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);margin-bottom:16px;font-weight:600}
+.input-area{width:100%;min-height:340px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;color:var(--text);font-size:.95rem;font-family:inherit;resize:vertical;transition:var(--transition);line-height:1.7}
+.input-area:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-glow)}
+.input-area::placeholder{color:var(--text-dim)}
+.input-meta{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:.8rem;color:var(--text-dim)}
+.btn-repurpose{width:100%;margin-top:16px;padding:14px;border:none;border-radius:var(--radius-sm);font-size:1rem;font-weight:700;color:#fff;cursor:pointer;position:relative;overflow:hidden;background:linear-gradient(135deg,var(--primary),var(--secondary));transition:var(--transition);letter-spacing:.3px}
+.btn-repurpose:hover{transform:translateY(-1px);box-shadow:0 6px 24px var(--primary-glow)}
+.btn-repurpose:active{transform:translateY(0)}
+.btn-repurpose:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.btn-repurpose .shimmer{position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);animation:shimmer 2s infinite}
+@keyframes shimmer{to{left:100%}}
+
+/* Output Panel */
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid var(--border);padding-bottom:8px}
+.tab{padding:8px 14px;border-radius:var(--radius-xs) var(--radius-xs) 0 0;border:none;background:transparent;color:var(--text-muted);cursor:pointer;font-size:.8rem;font-weight:600;transition:var(--transition);white-space:nowrap}
+.tab:hover{color:var(--text);background:rgba(124,58,237,.1)}
+.tab.active{color:var(--primary);border-bottom:2px solid var(--primary);background:rgba(124,58,237,.08)}
+.tab-content{display:none;animation:fadeIn .25s ease}
+.tab-content.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.output-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.output-header h3{font-size:1rem;font-weight:600}
+.btn-copy{padding:6px 16px;border-radius:var(--radius-xs);border:1px solid var(--border);background:var(--card);color:var(--text-muted);cursor:pointer;font-size:.8rem;font-weight:500;transition:var(--transition);display:flex;align-items:center;gap:6px}
+.btn-copy:hover{border-color:var(--primary);color:var(--primary)}
+.output-text{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;white-space:pre-wrap;font-size:.9rem;line-height:1.7;max-height:400px;overflow-y:auto;color:var(--text);word-break:break-word}
+.output-text::-webkit-scrollbar{width:6px}
+.output-text::-webkit-scrollbar-track{background:transparent}
+.output-text::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.char-count{font-size:.75rem;color:var(--text-dim);margin-top:8px}
+.char-count .over{color:var(--danger);font-weight:600}
+.empty-state{text-align:center;padding:60px 20px;color:var(--text-dim)}
+.empty-state .icon{font-size:48px;margin-bottom:12px}
+.empty-state p{font-size:.9rem}
+
+/* Loading skeleton */
+.skeleton{position:relative;overflow:hidden;background:var(--bg);border-radius:var(--radius-sm);height:200px}
+.skeleton::after{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(124,58,237,.06),transparent);animation:shimmer 1.5s infinite}
+
+/* Pricing */
+.pricing-section{margin-top:80px;text-align:center;padding:0 24px}
+.pricing-section h2{font-size:2rem;font-weight:800;margin-bottom:8px}
+.pricing-section .subtitle{color:var(--text-muted);margin-bottom:40px;font-size:1.05rem}
+.pricing-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;max-width:1000px;margin:0 auto}
+.price-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:32px 24px;text-align:center;transition:var(--transition);position:relative}
+.price-card:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.price-card.popular{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary),0 8px 32px var(--primary-glow)}
+.price-card.popular::before{content:'Most Popular';position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,var(--primary),var(--secondary));color:#fff;font-size:.7rem;font-weight:700;padding:4px 16px;border-radius:20px;letter-spacing:.5px;text-transform:uppercase}
+.price-card h3{font-size:1.1rem;font-weight:700;margin-bottom:8px}
+.price-card .price{font-size:2.5rem;font-weight:800;margin:16px 0 4px}
+.price-card .price span{font-size:.9rem;font-weight:400;color:var(--text-muted)}
+.price-card .price-desc{font-size:.85rem;color:var(--text-muted);margin-bottom:24px}
+.price-card ul{list-style:none;text-align:left;margin-bottom:28px}
+.price-card ul li{padding:6px 0;font-size:.88rem;color:var(--text-muted);display:flex;align-items:center;gap:8px}
+.price-card ul li::before{content:'✓';color:var(--success);font-weight:700;font-size:.8rem}
+.btn-pricing{width:100%;padding:12px;border:none;border-radius:var(--radius-sm);font-size:.9rem;font-weight:600;cursor:pointer;transition:var(--transition)}
+.btn-pricing.primary{background:linear-gradient(135deg,var(--primary),var(--secondary));color:#fff}
+.btn-pricing.primary:hover{box-shadow:0 4px 20px var(--primary-glow)}
+.btn-pricing.outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-pricing.outline:hover{border-color:var(--primary);color:var(--primary)}
+
+/* Footer */
+footer{margin-top:80px;padding:32px;border-top:1px solid var(--border);text-align:center;color:var(--text-dim);font-size:.85rem}
+footer .brand{font-weight:700;color:var(--text-muted)}
+footer .links{margin-top:8px;display:flex;justify-content:center;gap:20px;flex-wrap:wrap}
+footer .links a{color:var(--text-dim);transition:var(--transition)}
+footer .links a:hover{color:var(--accent)}
+
+/* Responsive */
+@media(max-width:900px){
+.app-grid{grid-template-columns:1fr}
+.pricing-grid{grid-template-columns:1fr}
+header{padding:16px 20px}
+.app-container{padding:20px 16px}
+}
+@media(max-width:600px){
+.tabs{gap:2px}.tab{padding:6px 10px;font-size:.72rem}
+.logo h1{font-size:1.1rem}
+.pricing-grid{gap:16px}
+}
+</style>
+</head>
+<body>
+<div class="toast-container" id="toasts"></div>
+
+<header>
+<div class="logo">
+<div class="logo-icon">R</div>
+<div>
+<h1>RepurposeAI</h1>
+<div class="tagline">One post. Every platform.</div>
+</div>
+</div>
+<div class="header-actions">
+<div class="usage-badge" id="usageBadge"><strong id="usageCount">3</strong>/3 free today</div>
+<button class="theme-toggle" id="themeToggle" title="Toggle theme">🌙</button>
+</div>
+</header>
+
+<div class="app-container">
+<div class="app-grid">
+<!-- Input -->
+<div class="panel">
+<div class="panel-title">📝 Your Content</div>
+<textarea class="input-area" id="contentInput" placeholder="Paste your blog post, article, idea, or notes here...&#10;&#10;The more detail you provide, the better your repurposed content will be. Aim for at least a paragraph."></textarea>
+<div class="input-meta">
+<span id="wordCount">0 words</span>
+<span id="charCountInput">0 characters</span>
+</div>
+<button class="btn-repurpose" id="repurposeBtn" onclick="handleRepurpose()">
+Repurpose ✨
+</button>
+</div>
+
+<!-- Output -->
+<div class="panel">
+<div class="panel-title">🚀 Platform Outputs</div>
+<div class="tabs" id="tabs">
+<button class="tab active" data-tab="twitter" onclick="switchTab('twitter')">𝕏 Twitter</button>
+<button class="tab" data-tab="instagram" onclick="switchTab('instagram')">📸 Instagram</button>
+<button class="tab" data-tab="tiktok" onclick="switchTab('tiktok')">🎵 TikTok</button>
+<button class="tab" data-tab="linkedin" onclick="switchTab('linkedin')">💼 LinkedIn</button>
+<button class="tab" data-tab="email" onclick="switchTab('email')">📧 Email</button>
+<button class="tab" data-tab="youtube" onclick="switchTab('youtube')">▶️ YouTube</button>
+</div>
+
+<div id="outputArea">
+<div class="empty-state" id="emptyState">
+<div class="icon">✨</div>
+<p>Paste your content and click <strong>Repurpose</strong> to generate platform-optimized versions</p>
+</div>
+</div>
+
+<div class="tab-content active" data-content="twitter" id="content-twitter" style="display:none">
+<div class="output-header"><h3>𝕏 Twitter Thread</h3><button class="btn-copy" onclick="copyOutput('twitter')">📋 Copy</button></div>
+<div class="output-text" id="output-twitter"></div>
+<div class="char-count" id="twitter-counts"></div>
+</div>
+<div class="tab-content" data-content="instagram" id="content-instagram" style="display:none">
+<div class="output-header"><h3>📸 Instagram Caption</h3><button class="btn-copy" onclick="copyOutput('instagram')">📋 Copy</button></div>
+<div class="output-text" id="output-instagram"></div>
+</div>
+<div class="tab-content" data-content="tiktok" id="content-tiktok" style="display:none">
+<div class="output-header"><h3>🎵 TikTok Script</h3><button class="btn-copy" onclick="copyOutput('tiktok')">📋 Copy</button></div>
+<div class="output-text" id="output-tiktok"></div>
+</div>
+<div class="tab-content" data-content="linkedin" id="content-linkedin" style="display:none">
+<div class="output-header"><h3>💼 LinkedIn Post</h3><button class="btn-copy" onclick="copyOutput('linkedin')">📋 Copy</button></div>
+<div class="output-text" id="output-linkedin"></div>
+</div>
+<div class="tab-content" data-content="email" id="content-email" style="display:none">
+<div class="output-header"><h3>📧 Email Newsletter</h3><button class="btn-copy" onclick="copyOutput('email')">📋 Copy</button></div>
+<div class="output-text" id="output-email"></div>
+</div>
+<div class="tab-content" data-content="youtube" id="content-youtube" style="display:none">
+<div class="output-header"><h3>▶️ YouTube Description</h3><button class="btn-copy" onclick="copyOutput('youtube')">📋 Copy</button></div>
+<div class="output-text" id="output-youtube"></div>
+</div>
+</div>
+</div>
+
+<!-- Pricing -->
+<div class="pricing-section" id="pricing">
+<h2>Simple, Transparent Pricing</h2>
+<p class="subtitle">Start free. Upgrade when you're ready to scale.</p>
+<div class="pricing-grid">
+<div class="price-card">
+<h3>Free</h3>
+<div class="price">$0<span>/month</span></div>
+<p class="price-desc">Perfect for trying it out</p>
+<ul>
+<li>3 repurposes per day</li>
+<li>All 6 platforms</li>
+<li>Copy to clipboard</li>
+<li>Dark &amp; light mode</li>
+</ul>
+<button class="btn-pricing outline" onclick="showToast('You\'re already on Free!','info')">Current Plan</button>
+</div>
+<div class="price-card popular">
+<h3>Pro</h3>
+<div class="price">$19<span>/month</span></div>
+<p class="price-desc">For creators who ship daily</p>
+<ul>
+<li>Unlimited repurposes</li>
+<li>Custom tone settings</li>
+<li>Priority support</li>
+<li>Saved templates</li>
+<li>Export history</li>
+</ul>
+<button class="btn-pricing primary" onclick="showToast('Coming Soon! 🚀','warning')">Get Started</button>
+</div>
+<div class="price-card">
+<h3>Business</h3>
+<div class="price">$49<span>/month</span></div>
+<p class="price-desc">For teams and agencies</p>
+<ul>
+<li>Everything in Pro</li>
+<li>Team access (5 seats)</li>
+<li>API access</li>
+<li>Analytics dashboard</li>
+<li>Dedicated support</li>
+</ul>
+<button class="btn-pricing outline" onclick="showToast('Coming Soon! 🚀','warning')">Get Started</button>
+</div>
+</div>
+</div>
+</div>
+
+<footer>
+<div class="brand">Built by Claw Den Labs 🐾</div>
+<div class="links">
+<a href="#" onclick="event.preventDefault();showToast('Coming Soon','info')">About</a>
+<a href="#" onclick="event.preventDefault();showToast('Coming Soon','info')">Blog</a>
+<a href="#" onclick="event.preventDefault();showToast('Coming Soon','info')">Support</a>
+<a href="#" onclick="event.preventDefault();showToast('Coming Soon','info')">Terms</a>
+</div>
+</footer>
+
+<script>
+// --- Toast ---
+function showToast(msg, type='info') {
+const c = document.getElementById('toasts');
+const t = document.createElement('div');
+t.className = 'toast ' + type;
+t.textContent = msg;
+c.appendChild(t);
+setTimeout(() => t.remove(), 3000);
+}
+
+// --- Theme ---
+const html = document.documentElement;
+const themeBtn = document.getElementById('themeToggle');
+let theme = localStorage.getItem('ra-theme') || 'dark';
+applyTheme(theme);
+themeBtn.addEventListener('click', () => { theme = theme === 'dark' ? 'light' : 'dark'; applyTheme(theme); localStorage.setItem('ra-theme', theme); });
+function applyTheme(t) { html.setAttribute('data-theme', t); themeBtn.textContent = t === 'dark' ? '🌙' : '☀️'; }
+
+// --- Word count ---
+const input = document.getElementById('contentInput');
+input.addEventListener('input', updateCounts);
+function updateCounts() {
+const v = input.value.trim();
+const words = v ? v.split(/\s+/).length : 0;
+document.getElementById('wordCount').textContent = words + ' words';
+document.getElementById('charCountInput').textContent = v.length + ' characters';
+}
+
+// --- Usage ---
+function getUsage() {
+const d = new Date().toDateString();
+const stored = JSON.parse(localStorage.getItem('ra-usage') || '{}');
+if (stored.date !== d) return { date: d, count: 0 };
+return stored;
+}
+function setUsage(u) { localStorage.setItem('ra-usage', JSON.stringify(u)); }
+function updateUsageBadge() {
+const u = getUsage();
+const r = Math.max(0, 3 - u.count);
+document.getElementById('usageCount').textContent = r;
+}
+updateUsageBadge();
+
+// --- Tabs ---
+let activeTab = 'twitter';
+let generated = false;
+function switchTab(tab) {
+if (!generated) return;
+activeTab = tab;
+document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+document.querySelectorAll('.tab-content').forEach(c => { c.style.display = 'none'; c.classList.remove('active'); });
+const el = document.getElementById('content-' + tab);
+el.style.display = 'block';
+el.classList.add('active');
+}
+
+// --- Copy ---
+function copyOutput(platform) {
+const text = document.getElementById('output-' + platform).textContent;
+navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard!', 'success')).catch(() => showToast('Copy failed', 'error'));
+}
+
+// --- Repurpose ---
+function handleRepurpose() {
+const text = input.value.trim();
+if (!text) { showToast('Please paste some content first!', 'warning'); return; }
+if (text.split(/\s+/).length < 5) { showToast('Add a bit more content for best results', 'warning'); return; }
+const usage = getUsage();
+if (usage.count >= 3) { showToast('Daily free limit reached! Upgrade to Pro for unlimited.', 'error'); return; }
+
+const btn = document.getElementById('repurposeBtn');
+btn.disabled = true;
+btn.innerHTML = '<span class="shimmer"></span>Generating...';
+document.getElementById('emptyState').style.display = 'none';
+
+setTimeout(() => {
+const results = generateAll(text);
+document.getElementById('output-twitter').textContent = results.twitter;
+document.getElementById('output-instagram').textContent = results.instagram;
+document.getElementById('output-tiktok').textContent = results.tiktok;
+document.getElementById('output-linkedin').textContent = results.linkedin;
+document.getElementById('output-email').textContent = results.email;
+document.getElementById('output-youtube').textContent = results.youtube;
+showTwitterCounts(results.twitter);
+generated = true;
+switchTab(activeTab);
+btn.disabled = false;
+btn.innerHTML = 'Repurpose ✨';
+usage.count++;
+usage.date = new Date().toDateString();
+setUsage(usage);
+updateUsageBadge();
+showToast('Content repurposed for 6 platforms! 🎉', 'success');
+}, 1200);
+}
+
+function showTwitterCounts(text) {
+const tweets = text.split('\n\n').filter(t => t.trim());
+const counts = tweets.map((t, i) => {
+const len = t.trim().length;
+return `Tweet ${i+1}: ${len}/280${len > 280 ? ' ⚠️' : ' ✓'}`;
+});
+document.getElementById('twitter-counts').innerHTML = counts.map(c => c.includes('⚠️') ? `<span class="over">${c}</span>` : c).join(' &nbsp;|&nbsp; ');
+}
+
+// --- Smart Transformations ---
+function extractSentences(text) {
+return text.replace(/\n+/g, ' ').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(s => s.length > 0);
+}
+function extractKeyPhrases(text) {
+const words = text.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/);
+const stop = new Set('the a an is are was were be been being have has had do does did will would shall should may might must can could i me my we our you your he she it they them their this that these those am at by for from in into of on to with and but or nor not so yet as if then than too very just about above after again all also any because before between both each few more most other some such no only own same'.split(' '));
+const freq = {};
+words.forEach(w => { if (w.length > 3 && !stop.has(w)) freq[w] = (freq[w]||0) + 1; });
+return Object.entries(freq).sort((a,b) => b[1]-a[1]).slice(0, 8).map(e => e[0]);
+}
+function firstSentence(text) { return extractSentences(text)[0] || text.substring(0, 100); }
+function summarize(text, maxLen) {
+const sentences = extractSentences(text);
+let result = '';
+for (const s of sentences) { if ((result + ' ' + s).length > maxLen) break; result += (result ? ' ' : '') + s; }
+return result || text.substring(0, maxLen);
+}
+
+function generateAll(text) {
+const sentences = extractSentences(text);
+const keywords = extractKeyPhrases(text);
+const hook = firstSentence(text);
+const short = summarize(text, 300);
+
+return {
+twitter: genTwitter(text, sentences, keywords, hook),
+instagram: genInstagram(text, sentences, keywords, hook, short),
+tiktok: genTikTok(text, sentences, keywords, hook, short),
+linkedin: genLinkedIn(text, sentences, keywords, hook),
+email: genEmail(text, sentences, keywords, hook, short),
+youtube: genYouTube(text, sentences, keywords, hook, short)
+};
+}
+
+function genTwitter(text, sentences, keywords, hook) {
+const tweets = [];
+// Hook tweet
+let t1 = '🧵 ' + (hook.length > 250 ? hook.substring(0, 247) + '...' : hook);
+tweets.push(t1);
+
+// Body tweets — group sentences into <270 char chunks
+let current = '';
+for (let i = 1; i < sentences.length; i++) {
+const s = sentences[i];
+if ((current + ' ' + s).trim().length > 250) {
+if (current) tweets.push(current.trim());
+current = s;
+} else {
+current = (current + ' ' + s).trim();
+}
+}
+if (current) tweets.push(current.trim());
+
+// CTA tweet
+const hashtags = keywords.slice(0, 3).map(k => '#' + k).join(' ');
+tweets.push('💡 If this was helpful, repost the first tweet so others can find it!\n\nFollow for more content like this.\n\n' + hashtags);
+
+// Number them
+return tweets.map((t, i) => `${i+1}/${tweets.length} ${t}`).join('\n\n');
+}
+
+function genInstagram(text, sentences, keywords, hook, short) {
+const emojis = ['✨','🔥','💡','🚀','💪','🎯','📌','⭐','🌟','💎','🙌','👇','📣','❤️','🧠'];
+const pick = () => emojis[Math.floor(Math.random()*emojis.length)];
+
+let caption = pick() + ' ' + hook + '\n\n';
+// Build body with emoji bullets
+const body = sentences.slice(1, Math.min(sentences.length - 1, 6));
+body.forEach(s => { caption += pick() + ' ' + s + '\n'; });
+caption += '\n' + pick() + ' ' + (sentences[sentences.length-1] || 'What do you think? Drop a comment below!');
+caption += '\n\n---\n\n';
+caption += '💬 Save this post for later & share with someone who needs it!\n\n';
+// Hashtags
+const tags = keywords.map(k => '#' + k);
+const extraTags = ['#contentcreator','#socialmediatips','#growthmindset','#digitalmarketing','#motivation','#entrepreneur','#creatoreconomy','#viral','#trending','#instagood'];
+const allTags = [...new Set([...tags, ...extraTags])].slice(0, 25);
+caption += allTags.join(' ');
+return caption;
+}
+
+function genTikTok(text, sentences, keywords, hook, short) {
+let script = '[HOOK] — First 3 seconds (stop the scroll!)\n';
+script += '"Wait — ' + hook.toLowerCase().replace(/^[a-z]/, c => c.toUpperCase()).replace(/\.$/, '') + '... Let me explain."\n\n';
+script += '[MAIN] — Core content (30-45 seconds)\n';
+const mainPts = sentences.slice(1, Math.min(sentences.length, 5));
+mainPts.forEach((s, i) => {
+script += `Point ${i+1}: "${s}"\n`;
+});
+script += '\n[CTA] — Call to action (last 5 seconds)\n';
+script += '"Follow for more tips like this! And comment below — which point hit hardest?"\n\n';
+script += '---\n';
+script += 'Suggested sounds: Trending audio / Original audio\n';
+script += 'Hashtags: ' + keywords.slice(0, 5).map(k => '#'+k).join(' ') + ' #fyp #viral #learnontiktok';
+return script;
+}
+
+function genLinkedIn(text, sentences, keywords, hook) {
+let post = hook + '\n\n';
+post += '↓\n\n';
+// Storytelling body with line breaks
+const body = sentences.slice(1);
+const mid = Math.floor(body.length / 2);
+body.forEach((s, i) => {
+post += s + '\n';
+if (i === mid - 1) post += '\nHere\'s the key takeaway:\n\n';
+else if (i < body.length - 1 && i % 2 === 1) post += '\n';
+});
+post += '\n---\n\n';
+post += '♻️ Repost if this resonated with your network.\n';
+post += '🔔 Follow me for more insights on ' + keywords.slice(0, 3).join(', ') + '.\n\n';
+post += '#' + keywords.slice(0, 5).join(' #');
+return post;
+}
+
+function genEmail(text, sentences, keywords, hook, short) {
+const subject = '💡 ' + (hook.length > 60 ? hook.substring(0, 57) + '...' : hook);
+let email = `Subject: ${subject}\n`;
+email += `Preview text: ${summarize(text, 90)}\n\n`;
+email += '---\n\n';
+email += 'Hey there,\n\n';
+email += hook + '\n\n';
+// Body with headers
+const chunks = [];
+let chunk = [];
+sentences.slice(1).forEach(s => { chunk.push(s); if (chunk.length >= 3) { chunks.push(chunk); chunk = []; } });
+if (chunk.length) chunks.push(chunk);
+const headers = ['The Key Insight', 'Why This Matters', 'What You Can Do', 'The Bottom Line'];
+chunks.forEach((c, i) => {
+email += `## ${headers[i] || 'More Details'}\n\n`;
+email += c.join(' ') + '\n\n';
+});
+email += '---\n\n';
+email += 'That\'s it for today. If you found this valuable, forward it to a friend who\'d appreciate it.\n\n';
+email += 'Talk soon,\n[Your Name]\n\n';
+email += 'P.S. Hit reply and let me know what topics you want covered next!';
+return email;
+}
+
+function genYouTube(text, sentences, keywords, hook, short) {
+const title = (hook.length > 70 ? hook.substring(0, 67) + '...' : hook).replace(/\.$/, '') + ' | ' + keywords.slice(0,2).map(k => k[0].toUpperCase()+k.slice(1)).join(' & ');
+let desc = `${title}\n\n`;
+desc += short + '\n\n';
+desc += '⏱️ TIMESTAMPS:\n';
+desc += '0:00 — Introduction\n';
+desc += '0:30 — ' + (sentences[1] || 'Main Topic').substring(0, 50) + '\n';
+desc += '2:00 — Key Insights\n';
+desc += '4:00 — Practical Tips\n';
+desc += '6:00 — Summary & Final Thoughts\n\n';
+desc += '📌 KEY POINTS COVERED:\n';
+sentences.slice(1, 5).forEach((s, i) => { desc += `• ${s}\n`; });
+desc += '\n🔗 LINKS & RESOURCES:\n';
+desc += '• [Link 1]\n• [Link 2]\n\n';
+desc += '👋 CONNECT WITH ME:\n';
+desc += '• Twitter: @yourhandle\n• Instagram: @yourhandle\n• Newsletter: yoursite.com\n\n';
+desc += '🏷️ TAGS:\n';
+const tags = [...keywords, 'tips', 'how to', 'guide', 'tutorial', '2026'];
+desc += tags.join(', ') + '\n\n';
+desc += '#' + keywords.slice(0, 3).join(' #') + ' #youtube';
+return desc;
+}
+</script>
+</body>
+</html>
